@@ -21,14 +21,14 @@ android {
 
     defaultConfig {
         applicationId = "app.saljjak"
-        minSdk = 33
+        minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Galaxy S25 FE(arm64) + 에뮬레이터(x86_64)만 포함해 APK 크기를 줄인다.
+        // 64비트(arm64)·32비트(armeabi-v7a) 휴대폰 + 에뮬레이터(x86_64)
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
     }
 

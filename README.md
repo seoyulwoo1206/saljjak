@@ -3,9 +3,9 @@
 휴대폰에 표시되는 메신저 알림을 **기기 안에 암호화하여 기록**하고, 원본 메신저를 열지 않고(읽음 표시 없이) 확인할 수 있는 개인용 안드로이드 앱입니다.
 인터넷 권한이 없고, 외부 서버·광고·분석 SDK·로그인이 없습니다.
 
-- 대상: Galaxy S25 FE (Android 15+, One UI) — minSdk 33, targetSdk 36
+- 대상: Galaxy S25 FE (Android 15+, One UI) 최적화 — **Android 8.0 이상** 설치 가능(minSdk 26, targetSdk 36)
 - 기술: Kotlin · Jetpack Compose(Material 3) · Room + SQLCipher · Coroutines/Flow · DataStore · AndroidX Biometric
-- 설치 파일: `dist/saljjak-1.0.0-release.apk` (약 8.5 MB, arm64-v8a/x86_64)
+- 설치 파일: [Releases](https://github.com/seoyulwoo1206/saljjak/releases)의 `saljjak-1.0.1-release.apk` (64비트·32비트 휴대폰 모두 지원)
 
 ## 주요 기능
 

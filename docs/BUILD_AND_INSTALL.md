@@ -4,7 +4,7 @@
 
 | 파일 | 설명 |
 |---|---|
-| `dist/saljjak-1.0.0-release.apk` | 설치용 APK (릴리스 서명, R8 최적화) |
+| `dist/saljjak-1.0.1-release.apk` | 설치용 APK (릴리스 서명, R8 최적화, Android 8.0+, arm64/armeabi-v7a) |
 | `keystore/release.jks`, `keystore.properties` | **릴리스 서명 키 — 반드시 따로 백업하세요.** 잃어버리면 같은 앱으로 업데이트 설치를 할 수 없습니다(삭제 후 재설치 = 기록 삭제). git·클라우드에 올리지 마세요(.gitignore 처리됨). |
 | `scripts/verify-apk.ps1` | APK 보안 검증 스크립트 |
 
@@ -19,10 +19,20 @@
    - 기록할 메신저를 확인하고 **시작**을 누릅니다.
 4. 권장: [설정 › 문제 해결 및 진단]에서 **배터리 최적화 예외**와 **수집 동작 점검**을 실행합니다.
 
+### 설치가 안 될 때
+
+| 증상 | 원인·해결 |
+|---|---|
+| 설치 버튼을 눌러도 바로 막힘, "자동 차단" 안내 | 삼성 **자동 차단(Auto Blocker)**. 설정 › 보안 및 개인정보 보호 › 자동 차단을 잠시 끄고 설치 후 다시 켜기 |
+| "이 출처의 앱을 설치할 수 없음" | APK를 연 앱(내 파일·카카오톡·브라우저 등)에 **출처를 알 수 없는 앱 설치** 허용 |
+| "Play 프로텍트에서 차단됨" / "안전하지 않은 앱" | 개인이 만든 앱이라 표시되는 경고. **세부정보 › 무시하고 설치** |
+| "앱이 설치되지 않았습니다" | 같은 이름의 앱이 다른 서명으로 이미 설치됨 → 기존 앱 삭제 후 설치. 또는 Android 7 이하 기기(미지원) |
+| "패키지 파싱 오류" | 다운로드가 덜 됨 → 다시 받기 (메신저로 받으면 용량 제한으로 깨질 수 있음) |
+
 USB 디버깅을 쓰는 경우:
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r dist\saljjak-1.0.0-release.apk
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r dist\saljjak-1.0.1-release.apk
 ```
 
 ## 3. 소스에서 직접 빌드

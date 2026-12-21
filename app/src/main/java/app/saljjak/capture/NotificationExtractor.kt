@@ -47,10 +47,10 @@ object NotificationExtractor {
         }.orEmpty()
 
         val picture: Bitmap? = runCatching {
-            e.getParcelable(Notification.EXTRA_PICTURE, Bitmap::class.java)
+            androidx.core.os.BundleCompat.getParcelable(e, Notification.EXTRA_PICTURE, Bitmap::class.java)
         }.getOrNull()
         val pictureIcon: Icon? = if (picture == null) runCatching {
-            e.getParcelable(Notification.EXTRA_PICTURE_ICON, Icon::class.java)
+            androidx.core.os.BundleCompat.getParcelable(e, "android.pictureIcon", Icon::class.java)
         }.getOrNull() else null
 
         val lines = e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)

@@ -41,9 +41,10 @@ class FloatingController(private val app: Application, private val container: Ap
             val ctx = windowContext ?: run {
                 val dm = app.getSystemService(android.hardware.display.DisplayManager::class.java)
                 val display = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)
-                app.createDisplayContext(display)
-                    .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
-                    .also { windowContext = it }
+                val displayCtx = app.createDisplayContext(display)
+                (if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    displayCtx.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+                } else displayCtx).also { windowContext = it }
             }
             return ctx.getSystemService(WindowManager::class.java)
         }
@@ -119,8 +120,12 @@ class FloatingController(private val app: Application, private val container: Ap
     }
 
     private fun screenSize(): Pair<Int, Int> {
-        val b = wm.currentWindowMetrics.bounds
-        return b.width() to b.height()
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            val b = wm.currentWindowMetrics.bounds
+            return b.width() to b.height()
+        }
+        val dm = viewContext.resources.displayMetrics
+        return dm.widthPixels to dm.heightPixels
     }
 
     private fun dp(v: Int): Int = (v * app.resources.displayMetrics.density).roundToInt()

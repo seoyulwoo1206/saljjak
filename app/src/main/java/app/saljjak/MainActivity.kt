@@ -2,6 +2,7 @@ package app.saljjak
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -54,13 +55,16 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun applyWindowPrivacy(s: AppSettings, locked: Boolean) {
-        if (s.blockScreenshots) {
+        val hideRecents = s.hideInRecents || (s.lockEnabled && locked)
+        // Android 13 미만에는 최근 앱 미리보기만 숨기는 API가 없어 FLAG_SECURE로 대신한다(스크린샷도 막힘).
+        val secure = s.blockScreenshots || (Build.VERSION.SDK_INT < 33 && hideRecents)
+        if (secure) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         // 최근 앱 화면에서 대화 내용이 보이지 않도록 미리보기 이미지를 숨긴다.
-        setRecentsScreenshotEnabled(!(s.hideInRecents || (s.lockEnabled && locked)))
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hideRecents)
     }
 
     companion object {

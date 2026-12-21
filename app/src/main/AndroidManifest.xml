@@ -83,6 +83,7 @@
         </provider>
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:ignore="MissingClass"
             tools:node="remove" />
 
         <!-- exported=false: 시스템 브로드캐스트만 수신 -->

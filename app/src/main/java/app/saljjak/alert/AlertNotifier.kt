@@ -55,7 +55,8 @@ class AlertNotifier(private val context: Context) {
 
     fun canPost(): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            (android.os.Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
     fun onNewMessages(
         inserted: List<MessageRepository.Inserted>,

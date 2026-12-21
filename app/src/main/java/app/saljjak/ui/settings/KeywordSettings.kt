@@ -84,7 +84,14 @@ private fun NotificationPermissionCard() {
                 Text("키워드 알림을 받으려면 알림 권한이 필요합니다.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = {
                     container.lockManager.allowExternalScreen()
-                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        ctx.startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
                 }) { Text("허용") }
             }
         }

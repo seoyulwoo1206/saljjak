@@ -70,7 +70,13 @@ class AppInfoCache(private val context: Context) {
     /** 실행 가능한 앱 목록(<queries>에 선언한 LAUNCHER 인텐트 범위, QUERY_ALL_PACKAGES 권한 불필요). */
     fun launchableApps(): List<InstalledApp> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+        val infos = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(intent, 0)
+        }
+        return infos
             .map { it.activityInfo.packageName }
             .distinct()
             .filter { it != context.packageName }

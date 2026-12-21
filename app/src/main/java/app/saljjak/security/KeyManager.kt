@@ -3,7 +3,6 @@ package app.saljjak.security
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import android.util.AtomicFile
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -102,11 +101,16 @@ class KeyManager(private val context: Context) {
         if (key == null) "키 없음" else {
             val factory = javax.crypto.SecretKeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE)
             val info = factory.getKeySpec(key, android.security.keystore.KeyInfo::class.java) as android.security.keystore.KeyInfo
-            when (info.securityLevel) {
-                KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox 보안 칩"
-                KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE(하드웨어 보안 영역)"
-                KeyProperties.SECURITY_LEVEL_SOFTWARE -> "소프트웨어"
-                else -> "하드웨어 보안 영역"
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                when (info.securityLevel) {
+                    KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox 보안 칩"
+                    KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE(하드웨어 보안 영역)"
+                    KeyProperties.SECURITY_LEVEL_SOFTWARE -> "소프트웨어"
+                    else -> "하드웨어 보안 영역"
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                if (info.isInsideSecureHardware) "하드웨어 보안 영역" else "소프트웨어"
             }
         }
     } catch (e: Exception) {
@@ -121,14 +125,19 @@ class KeyManager(private val context: Context) {
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
             .setRandomizedEncryptionRequired(true)
-            .setIsStrongBoxBacked(strongBox)
+            .apply { if (strongBox && android.os.Build.VERSION.SDK_INT >= 28) setIsStrongBoxBacked(true) }
             .build()
 
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        if (android.os.Build.VERSION.SDK_INT < 28) {
+            gen.init(spec(false))
+            return gen.generateKey()
+        }
         return try {
             gen.init(spec(true))
             gen.generateKey()
-        } catch (e: StrongBoxUnavailableException) {
+        } catch (e: java.security.GeneralSecurityException) {
+            // StrongBoxUnavailableException 등: 일반 하드웨어 보안 영역(TEE)으로 다시 생성
             gen.init(spec(false))
             gen.generateKey()
         } catch (e: java.security.ProviderException) {
