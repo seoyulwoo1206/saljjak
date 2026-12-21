@@ -203,7 +203,9 @@ fun SetupScreen() {
                     )
                 }
             }
-            items(apps, key = { it.packageName }) { app ->
+            // 카카오톡 등 주요 메신저를 기본 목록 순서대로 위에 표시
+            val ordered = apps.sortedBy { a -> app.saljjak.util.KnownApps.list.indexOfFirst { it.packageName == a.packageName }.let { if (it < 0) Int.MAX_VALUE else it } }
+            items(ordered, key = { it.packageName }) { app ->
                 AppCheckRow(app) { v -> scope.launch { core.db.trackedApps().upsert(app.copy(enabled = v)) } }
             }
             item {

@@ -78,7 +78,9 @@ fun AppsSettingsScreen(onBack: () -> Unit) {
                 modifier = Modifier.padding(16.dp),
             )
         }
-        val enabled = tracked.filter { it.enabled }
+        val enabled = tracked.filter { it.enabled }.sortedBy { a ->
+            KnownApps.list.indexOfFirst { it.packageName == a.packageName }.let { if (it < 0) Int.MAX_VALUE else it }
+        }
         if (enabled.isNotEmpty()) {
             item { SectionHeader("기록 중 (${enabled.size})") }
             items(enabled, key = { "t" + it.packageName }) { a ->
