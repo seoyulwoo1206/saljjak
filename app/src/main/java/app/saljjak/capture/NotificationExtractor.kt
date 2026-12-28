@@ -7,6 +7,7 @@ import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.Deferred
 
 /** 알림에서 추출한 데이터 + 이미지 원본(메모리) + 원본 앱 이동용 PendingIntent */
 class Incoming(
@@ -15,7 +16,10 @@ class Incoming(
     val pictureIcon: Icon?,
     val contentIntent: PendingIntent?,
     val receivedAt: Long,
-)
+) {
+    /** 알림이 사라지면 이미지 읽기 권한도 사라지므로 받자마자 읽어 둔 원본(uri → 내용) */
+    val prefetched = HashMap<String, Deferred<ByteArray?>>()
+}
 
 object NotificationExtractor {
 

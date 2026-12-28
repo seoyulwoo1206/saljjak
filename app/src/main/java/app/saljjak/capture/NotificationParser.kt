@@ -52,6 +52,9 @@ data class ParsedMessage(
     val kind: Int,
     val image: ImageSource?,
     val dedupKey: String,
+    /** 이미지가 붙기 전(글만 있을 때)의 dedupKey. 이미지가 없으면 dedupKey와 같다. */
+    val textDedupKey: String = dedupKey,
+    val isMine: Boolean = false,
 )
 
 /**
@@ -67,6 +70,8 @@ data class ParsedMessage(
  */
 object NotificationParser {
     const val KAKAO = "com.kakao.talk"
+    /** 내가 보낸 메시지의 발신자 표시 */
+    const val SELF_NAME = "나"
     private const val MAX_TEXT = 100_000
 
     private val SKIP_CATEGORIES = setOf(
@@ -78,10 +83,10 @@ object NotificationParser {
         if (n.isGroupSummary || n.isOngoing) return emptyList()
         if (n.category != null && n.category in SKIP_CATEGORIES) return emptyList()
 
-        val styled = n.messages.filter { !it.isSelf }
         if (n.hasMessagingStyle && n.messages.isNotEmpty()) {
-            // 내가 보낸 메시지만 있는 갱신(답장 후 갱신 등)은 저장할 것이 없다.
-            return if (styled.isEmpty()) emptyList() else parseMessaging(n, styled)
+            // 내 메시지만 있으면 상대 이름을 알 수 없으므로, 대화방을 확실히 구분할 수 있을 때만 저장한다.
+            val roomKnown = n.messages.any { !it.isSelf } || !n.shortcutId.isNullOrBlank() || n.conversationTitle?.clean() != null
+            return if (roomKnown) parseMessaging(n, n.messages) else emptyList()
         }
         if (messagesOnly && n.category != "msg") return emptyList()
         return parsePlain(n)
@@ -91,7 +96,7 @@ object NotificationParser {
         val kakaoRoom = if (n.packageName == KAKAO) n.subText?.clean() else null
         val convTitle = n.conversationTitle?.clean() ?: kakaoRoom
         val isGroup = n.isGroupConversation ?: (convTitle != null)
-        val firstSender = msgs.firstNotNullOfOrNull { it.senderName?.clean() }
+        val firstSender = msgs.firstNotNullOfOrNull { m -> if (m.isSelf) null else m.senderName?.clean() }
         val roomTitle = when {
             convTitle != null -> convTitle
             !isGroup && firstSender != null -> firstSender
@@ -100,10 +105,11 @@ object NotificationParser {
         val roomKey = roomKeyOf(n.shortcutId, roomTitle)
 
         // 알림에 그림이 있지만 MessagingStyle 메시지에 데이터 URI가 없으면 가장 최근 메시지에 붙인다.
-        val attachPictureTo = if (n.hasPicture && msgs.none { it.isImage() }) msgs.maxByOrNull { it.timestamp } else null
+        val attachPictureTo = if (n.hasPicture && msgs.none { it.isImage() }) msgs.filter { !it.isSelf }.maxByOrNull { it.timestamp } else null
+        val repeats = HashMap<String, Int>()
 
         return msgs.mapNotNull { m ->
-            val sender = m.senderName?.clean() ?: if (!isGroup) roomTitle else "알 수 없음"
+            val sender = if (m.isSelf) SELF_NAME else m.senderName?.clean() ?: if (!isGroup) roomTitle else "알 수 없음"
             val image: ImageSource? = when {
                 m.isImage() -> ImageSource.Uri(m.dataUri!!, m.dataMimeType!!)
                 m === attachPictureTo -> ImageSource.NotificationPicture
@@ -113,6 +119,10 @@ object NotificationParser {
             if (text.isEmpty() && image == null) return@mapNotNull null
             if (text.isEmpty()) text = "사진"
             val ts = if (m.timestamp > 0) m.timestamp else n.postTime
+            // 시각을 초 단위로 기록하는 메신저에서 같은 초에 사진 여러 장이 오면 모두 같은 키가 되므로 순번을 붙인다.
+            val textKey = dedupKey(n.packageName, roomKey, sender, ts, text, null)
+            val nth = repeats.merge(textKey, 1, Int::plus)!! - 1
+            val suffix = if (nth == 0) "" else "#$nth"
             ParsedMessage(
                 roomKey = roomKey,
                 roomTitle = roomTitle,
@@ -122,7 +132,9 @@ object NotificationParser {
                 timestamp = ts,
                 kind = kindOf(text, image),
                 image = image,
-                dedupKey = dedupKey(n.packageName, roomKey, sender, ts, text, m.dataMimeType),
+                dedupKey = dedupKey(n.packageName, roomKey, sender, ts, text, m.dataMimeType) + suffix,
+                textDedupKey = textKey + suffix,
+                isMine = m.isSelf,
             )
         }
     }

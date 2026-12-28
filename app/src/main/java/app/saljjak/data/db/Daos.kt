@@ -158,6 +158,13 @@ interface MessageDao {
     @Query("SELECT id FROM messages WHERE dedupKey = :key")
     suspend fun idForDedupKey(key: String): Long?
 
+    /** 이미지가 뒤늦게 붙은 알림 갱신에서, 먼저 저장된 같은 메시지를 찾는다. */
+    @Query("SELECT * FROM messages WHERE dedupKey IN (:keys) ORDER BY hasMedia DESC LIMIT 1")
+    suspend fun findByDedupKeys(keys: List<String>): MessageEntity?
+
+    @Query("UPDATE messages SET hasMedia = 1, kind = :kind WHERE id = :id")
+    suspend fun markHasMedia(id: Long, kind: Int)
+
     @Query("SELECT id FROM messages WHERE roomId = :roomId AND isRead = 0 ORDER BY timestamp ASC, id ASC")
     suspend fun unreadIds(roomId: Long): List<Long>
 
@@ -278,6 +285,9 @@ interface MediaDao {
 
     @Query("SELECT * FROM media WHERE id = :id")
     suspend fun get(id: Long): MediaEntity?
+
+    @Query("SELECT status FROM media WHERE messageId = :messageId ORDER BY id DESC LIMIT 1")
+    suspend fun latestStatus(messageId: Long): Int?
 
     @Query("SELECT * FROM media WHERE roomId = :roomId AND status = 0 ORDER BY createdAt DESC")
     fun observeRoom(roomId: Long): Flow<List<MediaEntity>>

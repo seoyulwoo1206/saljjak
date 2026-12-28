@@ -31,6 +31,20 @@ fun likePattern(q: String): String? {
     return "%$escaped%"
 }
 
+/**
+ * 말풍선 안 이미지 크기(dp). 원본 비율을 그대로 지켜 잘리는 부분이 없게 한다.
+ * 극단적으로 길거나 납작한 이미지는 누를 수 있는 최소 크기만 보장한다(남는 부분은 여백).
+ */
+fun chatImageSize(width: Int, height: Int): Pair<Float, Float> {
+    val ratio = width.coerceAtLeast(1).toFloat() / height.coerceAtLeast(1)
+    val w = minOf(IMG_MAX_W, IMG_MAX_H * ratio)
+    return w.coerceAtLeast(IMG_MIN) to (w / ratio).coerceAtLeast(IMG_MIN)
+}
+
+private const val IMG_MAX_W = 240f
+private const val IMG_MAX_H = 360f
+private const val IMG_MIN = 72f
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(private val core: Core, val roomId: Long, focusMessageId: Long) : ViewModel() {
     val room: StateFlow<RoomEntity?> = core.db.rooms().observe(roomId)

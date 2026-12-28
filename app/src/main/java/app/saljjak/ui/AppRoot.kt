@@ -3,10 +3,17 @@ package app.saljjak.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.outlined.Chat
@@ -226,9 +233,12 @@ private fun MainNav(activity: MainActivity) {
                 }
             }
         },
-        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
+        // 하단 탭이 없는 화면(대화방·설정 상세 등)이 내비게이션 바에 가리지 않도록 여백을 준다.
+        // 위쪽은 각 화면의 상단 바가 처리하고, 사진 확대 화면은 배경을 끝까지 채우므로 스스로 처리한다.
+        contentWindowInsets = if (route?.startsWith("viewer/") == true) WindowInsets(0)
+        else WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
     ) { padding ->
-        NavHost(nav, startDestination = Routes.CONVERSATIONS, modifier = Modifier.padding(padding)) {
+        NavHost(nav, startDestination = Routes.CONVERSATIONS, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             graph(nav)
         }
     }

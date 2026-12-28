@@ -114,6 +114,7 @@ class BackupManager(
                     m.memo?.let { jw.name("memo").value(it) }
                     jw.name("dedupKey").value(m.dedupKey)
                     jw.name("hasMedia").value(m.hasMedia)
+                    jw.name("isMine").value(m.isMine)
                     jw.endObject()
                     messages++
                 }
@@ -421,7 +422,7 @@ class BackupManager(
 
     private fun readMessage(r: JsonReader): Pair<Long, MessageEntity> {
         var id = 0L; var roomId = 0L; var pkg = ""; var sender = ""; var text = ""; var ts = 0L; var recv = 0L
-        var kind = 0; var read = false; var bm = false; var memo: String? = null; var dedup = ""; var hasMedia = false
+        var kind = 0; var read = false; var bm = false; var memo: String? = null; var dedup = ""; var hasMedia = false; var mine = false
         r.obj { n ->
             when (n) {
                 "id" -> id = r.nextLong()
@@ -437,11 +438,12 @@ class BackupManager(
                 "memo" -> memo = r.str()
                 "dedupKey" -> dedup = r.nextString()
                 "hasMedia" -> hasMedia = r.nextBoolean()
+                "isMine" -> mine = r.nextBoolean()
                 else -> r.skipValue()
             }
         }
         if (dedup.isEmpty()) throw BackupCrypto.CorruptException("bad message")
-        return id to MessageEntity(0, roomId, pkg, sender, text, ts, recv, kind, read, bm, memo, dedup, hasMedia)
+        return id to MessageEntity(0, roomId, pkg, sender, text, ts, recv, kind, read, bm, memo, dedup, hasMedia, mine)
     }
 
     private fun readMedia(r: JsonReader): Pair<String?, MediaEntity> {

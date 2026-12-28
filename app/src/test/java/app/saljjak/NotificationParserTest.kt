@@ -81,11 +81,38 @@ class NotificationParserTest {
     }
 
     @Test
-    fun selfMessages_areSkipped() {
+    fun selfMessages_areMarkedMine_andDoNotNameTheRoom() {
         val out = NotificationParser.parse(raw(messages = listOf(msg("내 답장", 100, null, self = true), msg("상대", 101, "B"))), false)
-        assertEquals(listOf("상대"), out.map { it.text })
+        assertEquals(listOf("내 답장", "상대"), out.map { it.text })
+        assertEquals(listOf(true, false), out.map { it.isMine })
+        assertEquals(listOf("나", "B"), out.map { it.sender })
+        assertTrue(out.all { it.roomTitle == "B" })
+    }
+
+    @Test
+    fun onlySelfMessages_savedOnlyWhenRoomIsKnown() {
+        val known = NotificationParser.parse(raw(messages = listOf(msg("내 답장", 100, null, self = true)), shortcutId = "r1"), false)
+        assertEquals("s:r1", known.single().roomKey)
         val onlySelf = NotificationParser.parse(raw(messages = listOf(msg("내 답장", 100, null, self = true))), false)
         assertTrue(onlySelf.isEmpty())
+    }
+
+    @Test
+    fun photosInSameSecond_getDistinctStableKeys() {
+        val photos = listOf(1, 2, 3).map { msg("사진", 1000, "A", mime = "image/jpeg", uri = "content://x/$it") }
+        val out = NotificationParser.parse(raw(messages = photos), false)
+        assertEquals(3, out.map { it.dedupKey }.distinct().size)
+        // 알림이 갱신돼도 같은 키
+        val again = NotificationParser.parse(raw(messages = photos + msg("끝", 2000, "A")), false)
+        assertEquals(out.map { it.dedupKey }, again.take(3).map { it.dedupKey })
+    }
+
+    @Test
+    fun imageAddedLater_pointsToEarlierTextMessage() {
+        val before = NotificationParser.parse(raw(messages = listOf(msg("사진을 보냈습니다.", 1000, "A"))), false).single()
+        val after = NotificationParser.parse(raw(messages = listOf(msg("사진을 보냈습니다.", 1000, "A", mime = "image/jpeg", uri = "content://x/1"))), false).single()
+        assertNotEquals(before.dedupKey, after.dedupKey)
+        assertEquals(before.dedupKey, after.textDedupKey)
     }
 
     @Test

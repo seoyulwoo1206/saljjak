@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -137,7 +138,12 @@ fun MediaGrid(media: List<MediaEntity>?, onOpenImage: (Long) -> Unit) {
                                 onLongClick = { selected = if (isSel) selected - md.id else selected + md.id },
                             )
                     ) {
-                        EncryptedImage(md.id, thumbPx, Modifier.fillMaxSize(), showStatusText = false)
+                        // 잘라내지 않고 사진 전체가 보이도록 맞춘다.
+                        EncryptedImage(
+                            md.id, thumbPx,
+                            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentScale = ContentScale.Fit, showStatusText = false,
+                        )
                         if (isSel) {
                             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)))
                             Icon(
@@ -179,6 +185,8 @@ fun ImageViewerScreen(mediaId: Long, onBack: () -> Unit) {
             mediaId, 2560,
             Modifier
                 .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(top = if (chrome) 64.dp else 0.dp) // 상단 바가 사진을 가리지 않도록
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         scale = (scale * zoom).coerceIn(1f, 6f)

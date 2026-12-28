@@ -85,6 +85,8 @@ data class MessageEntity(
     val memo: String? = null,
     val dedupKey: String,
     val hasMedia: Boolean = false,
+    /** 알림에 '나'로 표시된 메시지(알림창에서 보낸 답장 등) */
+    @ColumnInfo(defaultValue = "0") val isMine: Boolean = false,
 )
 
 object MediaStatus {

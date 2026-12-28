@@ -5,7 +5,7 @@
 
 - 대상: Galaxy S25 FE (Android 15+, One UI) 최적화 — **Android 8.0 이상** 설치 가능(minSdk 26, targetSdk 36)
 - 기술: Kotlin · Jetpack Compose(Material 3) · Room + SQLCipher · Coroutines/Flow · DataStore · AndroidX Biometric
-- 설치 파일: [Releases](https://github.com/seoyulwoo1206/saljjak/releases)의 `saljjak-1.0.1-release.apk` (64비트·32비트 휴대폰 모두 지원)
+- 설치 파일: [Releases](https://github.com/seoyulwoo1206/saljjak/releases)의 `saljjak-1.0.2-release.apk` (64비트·32비트 휴대폰 모두 지원)
 
 ## 주요 기능
 

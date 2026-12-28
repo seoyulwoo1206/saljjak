@@ -60,6 +60,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.saljjak.capture.NotificationParser
 import app.saljjak.Core
 import app.saljjak.capture.ServiceStatus
 import app.saljjak.container
@@ -247,7 +248,7 @@ private fun RoomRow(r: RoomWithUnread, vm: ConversationsViewModel, onOpenRoom: (
                     }
                 }
                 Text(
-                    if (room.isGroup && room.lastSender != null) "${room.lastSender}: ${room.lastPreview}" else room.lastPreview,
+                    if (room.lastSender != null && (room.isGroup || room.lastSender == NotificationParser.SELF_NAME)) "${room.lastSender}: ${room.lastPreview}" else room.lastPreview,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,

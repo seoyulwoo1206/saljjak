@@ -14,10 +14,13 @@ import app.saljjak.data.db.ExclusionType
 import app.saljjak.data.db.KeywordRuleEntity
 import app.saljjak.data.db.MediaStatus
 import app.saljjak.data.db.TrackedAppEntity
+import app.saljjak.data.repo.MessageRepository
 import app.saljjak.data.settings.AppSettings
 import app.saljjak.CoreState
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.Dispatchers
@@ -106,7 +109,23 @@ class CapturePipeline(private val container: AppContainer) {
         return tracked[pkg]?.enabled == true
     }
 
+    /** 최근에 미리 읽은 이미지(알림이 갱신될 때마다 같은 이미지를 다시 읽지 않도록). 메인 스레드에서만 접근한다. */
+    private val prefetchedUris = object : LinkedHashMap<String, Unit>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > 100
+    }
+
+    private fun prefetchImages(incoming: Incoming) {
+        if (!loaded || !settings.saveImages) return
+        val core = (container.core.value as? CoreState.Ready)?.core ?: return
+        incoming.raw.messages.filter { it.dataMimeType?.startsWith("image/") == true }.takeLast(MAX_PREFETCH).forEach { m ->
+            val uri = m.dataUri ?: return@forEach
+            if (prefetchedUris.put("$uri|${m.timestamp}", Unit) != null) return@forEach
+            incoming.prefetched[uri] = scope.async { core.media.readUri(uri) }
+        }
+    }
+
     fun submit(incoming: Incoming) {
+        prefetchImages(incoming)
         channel.trySend(incoming)
     }
 
@@ -137,22 +156,26 @@ class CapturePipeline(private val container: AppContainer) {
     private suspend fun processBatch(core: Core, events: List<Any>) {
         val s = settings
         if (s.capturePaused) return
-        val parsed = ArrayList<Pair<String, ParsedMessage>>()
+        val parsed = ArrayList<MessageRepository.Item>()
+        val prefetched = HashMap<String, Deferred<ByteArray?>>()
         val pictures = HashMap<String, Incoming>() // dedupKey → 이미지 원본을 가진 알림
         for (ev in events) {
             if (ev is Removed) { sequenceDeduper.forget(ev.key); continue }
             val inc = ev as? Incoming ?: continue
             val app = tracked[inc.raw.packageName] ?: continue
             if (!app.enabled) continue
-            var msgs = NotificationParser.parse(inc.raw, app.messagesOnly)
+            prefetched += inc.prefetched
+            val msgs = NotificationParser.parse(inc.raw, app.messagesOnly)
+            var known = 0
             if (inc.raw.hasMessagingStyle && msgs.isNotEmpty()) {
                 // 같은 알림의 갱신이면 이미 본 앞부분을 건너뛴다(메시지 시각을 새로 매기는 앱 대비).
-                val known = sequenceDeduper.knownPrefix(inc.raw.key, msgs.map { SequenceDeduper.signature(it.sender, it.text) })
-                if (known > 0) msgs = msgs.drop(known)
+                known = sequenceDeduper.knownPrefix(inc.raw.key, msgs.map { SequenceDeduper.signature(it.sender, it.text) })
             }
-            for (m in msgs) {
+            for ((i, m) in msgs.withIndex()) {
+                // 이미 본 메시지라도 사진이 나중에 붙었을 수 있으므로 사진이 있으면 확인한다.
+                if (i < known && m.image == null) continue
                 if (isExcluded(inc.raw.packageName, m)) continue
-                parsed += inc.raw.packageName to m
+                parsed += MessageRepository.Item(inc.raw.packageName, m, imageOnly = i < known)
                 if (m.image == ImageSource.NotificationPicture) pictures[m.dedupKey] = inc
                 inc.contentIntent?.let { pi ->
                     synchronized(contentIntents) { contentIntents["${inc.raw.packageName}|${m.roomKey}"] = pi }
@@ -170,11 +193,11 @@ class CapturePipeline(private val container: AppContainer) {
             val img = ins.parsed.image ?: continue
             val mime = (img as? ImageSource.Uri)?.mimeType ?: "image/*"
             if (!s.saveImages) {
-                core.media.recordStatus(ins.messageId, ins.roomId, MediaStatus.DISABLED, mime, receivedAt)
+                if (!ins.hadFailedImage) core.media.recordStatus(ins.messageId, ins.roomId, MediaStatus.DISABLED, mime, receivedAt)
                 continue
             }
             val data: Pair<ByteArray, String>? = when (img) {
-                is ImageSource.Uri -> core.media.readUri(img.uri)?.let { it to img.mimeType }
+                is ImageSource.Uri -> (prefetched[img.uri]?.await() ?: core.media.readUri(img.uri))?.let { it to img.mimeType }
                 ImageSource.NotificationPicture -> pictures[ins.parsed.dedupKey]?.let { inc ->
                     val bmp: Bitmap? = inc.picture ?: runCatching {
                         inc.pictureIcon?.loadDrawable(context)?.toBitmap()
@@ -183,31 +206,35 @@ class CapturePipeline(private val container: AppContainer) {
                 }
             }
             if (data == null) {
-                core.media.recordStatus(ins.messageId, ins.roomId, MediaStatus.UNAVAILABLE, mime, receivedAt)
+                if (!ins.hadFailedImage) core.media.recordStatus(ins.messageId, ins.roomId, MediaStatus.UNAVAILABLE, mime, receivedAt)
             } else {
                 runCatching { core.media.save(ins.messageId, ins.roomId, data.first, data.second, receivedAt) }
                     .onFailure { core.media.recordStatus(ins.messageId, ins.roomId, MediaStatus.UNAVAILABLE, mime, receivedAt) }
             }
         }
 
-        ServiceStatus.onCaptured(inserted.size)
+        val fresh = inserted.filter { it.isNew }
+        if (fresh.isEmpty()) return
+        ServiceStatus.onCaptured(fresh.size)
         if (receivedAt - lastCapturedWrite > 60_000) {
             lastCapturedWrite = receivedAt
             container.settings.setLastCapturedAt(receivedAt)
         }
 
-        if (s.keywordAlertsEnabled) {
-            container.alerts.onNewMessages(inserted, rules, s.hideAlertContentOnLockscreen)
+        // 내가 보낸 메시지에는 키워드 알림·플로팅 버튼을 띄우지 않는다.
+        val received = fresh.filter { !it.parsed.isMine }
+        if (s.keywordAlertsEnabled && received.isNotEmpty()) {
+            container.alerts.onNewMessages(received, rules, s.hideAlertContentOnLockscreen)
         }
-        withContext(Dispatchers.Main) {
-            container.floating.onNewMessages(inserted.map { it.packageName }.toSet())
+        if (received.isNotEmpty()) withContext(Dispatchers.Main) {
+            container.floating.onNewMessages(received.map { it.packageName }.toSet())
         }
         runCatching { core.retention.runIfDue(receivedAt) }
     }
 
     private fun isExcluded(pkg: String, m: ParsedMessage): Boolean = exclusions.any { e ->
         e.packageName == pkg && when (e.type) {
-            ExclusionType.SENDER -> e.value.equals(m.sender, ignoreCase = true)
+            ExclusionType.SENDER -> !m.isMine && e.value.equals(m.sender, ignoreCase = true)
             ExclusionType.ROOM -> e.value == m.roomKey
             else -> false
         }
@@ -245,5 +272,6 @@ class CapturePipeline(private val container: AppContainer) {
     companion object {
         private const val BATCH_WINDOW_MS = 150L
         private const val MAX_BATCH = 300
+        private const val MAX_PREFETCH = 10
     }
 }

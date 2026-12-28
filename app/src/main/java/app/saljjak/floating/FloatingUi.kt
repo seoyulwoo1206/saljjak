@@ -150,7 +150,8 @@ internal fun FloatingPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    // weight: 화면이 낮아도(가로 모드 등) 아래 버튼이 잘리지 않고 목록만 줄어든다.
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 360.dp)) {
                         items(items, key = { it.message.id }) { m ->
                             Column(
                                 Modifier

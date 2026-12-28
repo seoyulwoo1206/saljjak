@@ -132,3 +132,22 @@ class ChatLogicTest {
         assertEquals("%50\\%\\_off%", likePattern("50%_off"))
     }
 }
+
+class ChatImageSizeTest {
+    @Test
+    fun keepsOriginalRatio_soNothingIsCropped() {
+        for ((w, h) in listOf(4000 to 3000, 1080 to 2400, 500 to 500, 1600 to 600)) {
+            val (dw, dh) = app.saljjak.ui.chat.chatImageSize(w, h)
+            org.junit.Assert.assertEquals(w.toFloat() / h, dw / dh, 0.01f)
+            org.junit.Assert.assertTrue(dw <= 240f && dh <= 360f)
+        }
+    }
+
+    @Test
+    fun extremeOrBrokenSizes_stayVisible() {
+        for ((w, h) in listOf(100 to 10000, 10000 to 100, 0 to 0)) {
+            val (dw, dh) = app.saljjak.ui.chat.chatImageSize(w, h)
+            org.junit.Assert.assertTrue(dw in 72f..240f && dh in 72f..360f)
+        }
+    }
+}

@@ -65,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -75,6 +76,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.saljjak.container
 import app.saljjak.data.db.ChatMessage
 import app.saljjak.data.db.MediaStatus
+import app.saljjak.data.db.MessageEntity
 import app.saljjak.ui.common.ConfirmDialog
 import app.saljjak.ui.common.EmptyState
 import app.saljjak.ui.common.EncryptedImage
@@ -146,6 +148,12 @@ fun ChatScreen(
                 vm.focusId.value = 0
             }
         }
+    }
+
+    // 맨 아래를 보고 있을 때 새 메시지가 오면 따라 내려간다(그러지 않으면 새 메시지가 화면 아래에 숨는다).
+    val newestId = messages?.firstOrNull()?.message?.id
+    LaunchedEffect(newestId) {
+        if (newestId != null && focusId == 0L && listState.firstVisibleItemIndex in 1..2) listState.animateScrollToItem(0)
     }
 
     val nearEnd by remember {
@@ -233,7 +241,7 @@ fun ChatScreen(
                         ChatItem.NewMarker -> NewMarker()
                         is ChatItem.Msg -> MessageBubble(
                             m = item.m,
-                            showSender = room?.let { r -> r.isGroup || item.m.message.sender != r.title } ?: true,
+                            showSender = !item.m.message.isMine && (room?.let { r -> r.isGroup || item.m.message.sender != r.title } ?: true),
                             query = query,
                             selected = item.m.message.id in selection,
                             selectionMode = selection.isNotEmpty(),
@@ -314,6 +322,15 @@ private fun NewMarker() {
     }
 }
 
+@Composable
+private fun MessageMeta(msg: MessageEntity, align: Alignment.Horizontal) {
+    val cs = MaterialTheme.colorScheme
+    Column(horizontalAlignment = align) {
+        if (msg.bookmarked) Icon(Icons.Filled.Bookmark, "북마크됨", Modifier.size(14.dp), tint = cs.tertiary)
+        Text(TimeFormat.time(msg.timestamp), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, softWrap = false)
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MessageBubble(
@@ -357,33 +374,38 @@ private fun MessageBubble(
                 modifier = Modifier.padding(top = 6.dp, end = 8.dp).size(20.dp),
             )
         }
-        Column(Modifier.weight(1f)) {
+        val mine = msg.isMine
+        Column(Modifier.weight(1f), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
             if (showSender) {
                 Text(msg.sender, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                Box {
+                if (mine) {
+                    MessageMeta(msg, Alignment.End)
+                    Spacer(Modifier.width(6.dp))
+                }
+                // weight: 긴 메시지가 시각 표시를 화면 밖으로 밀어내지 않게 한다.
+                Box(Modifier.weight(1f, fill = false)) {
                     Column(
                         Modifier
                             .widthIn(max = maxBubble)
-                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp))
-                            .background(cs.surfaceContainerHigh)
+                            .clip(RoundedCornerShape(topStart = if (mine) 16.dp else 4.dp, topEnd = if (mine) 4.dp else 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp))
+                            .background(if (mine) cs.primaryContainer else cs.surfaceContainerHigh)
                             .padding(if (msg.hasMedia) 4.dp else 10.dp),
                     ) {
                         if (msg.hasMedia) {
                             val mediaId = m.mediaId
                             when {
                                 mediaId != null && m.mediaStatus == MediaStatus.SAVED -> {
-                                    val w = (m.mediaWidth ?: 1).coerceAtLeast(1)
-                                    val h = (m.mediaHeight ?: 1).coerceAtLeast(1)
-                                    val ratio = (w.toFloat() / h).coerceIn(0.5f, 2f)
+                                    val (w, h) = chatImageSize(m.mediaWidth ?: 1, m.mediaHeight ?: 1)
                                     EncryptedImage(
                                         mediaId, thumbPx,
                                         Modifier
-                                            .width(220.dp)
-                                            .height((220 / ratio).dp)
+                                            .width(w.dp)
+                                            .height(h.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                             .clickable(enabled = !selectionMode) { onOpenImage(mediaId) },
+                                        contentScale = ContentScale.Fit,
                                     )
                                 }
                                 m.mediaStatus != null -> MediaPlaceholder(
@@ -406,14 +428,13 @@ private fun MessageBubble(
                         DropdownMenuItem(text = { Text(if (msg.bookmarked) "북마크 해제" else "북마크") }, leadingIcon = { Icon(Icons.Filled.Bookmark, null) }, onClick = { onBookmark(); menu = false })
                         DropdownMenuItem(text = { Text(if (msg.memo == null) "메모 추가" else "메모 수정") }, leadingIcon = { Icon(Icons.Outlined.EditNote, null) }, onClick = { onMemo(); menu = false })
                         DropdownMenuItem(text = { Text("여러 개 선택") }, leadingIcon = { Icon(Icons.Filled.CheckCircle, null) }, onClick = { onToggleSelect(); menu = false })
-                        DropdownMenuItem(text = { Text("이 발신자 기록 제외") }, onClick = { confirmExclude = true; menu = false })
+                        if (!mine) DropdownMenuItem(text = { Text("이 발신자 기록 제외") }, onClick = { confirmExclude = true; menu = false })
                         DropdownMenuItem(text = { Text("삭제", color = cs.error) }, leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = cs.error) }, onClick = { confirmDelete = true; menu = false })
                     }
                 }
-                Spacer(Modifier.width(6.dp))
-                Column(horizontalAlignment = Alignment.Start) {
-                    if (msg.bookmarked) Icon(Icons.Filled.Bookmark, "북마크됨", Modifier.size(14.dp), tint = cs.tertiary)
-                    Text(TimeFormat.time(msg.timestamp), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                if (!mine) {
+                    Spacer(Modifier.width(6.dp))
+                    MessageMeta(msg, Alignment.Start)
                 }
             }
             if (!msg.memo.isNullOrBlank()) {
