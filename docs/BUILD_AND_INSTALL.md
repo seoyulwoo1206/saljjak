@@ -4,7 +4,7 @@
 
 | 파일 | 설명 |
 |---|---|
-| `dist/saljjak-1.0.2-release.apk` | 설치용 APK (릴리스 서명, R8 최적화, Android 8.0+, arm64/armeabi-v7a) |
+| `dist/saljjak-1.0.3-release.apk` | 설치용 APK (릴리스 서명, R8 최적화, Android 8.0+, arm64/armeabi-v7a) |
 | `keystore/release.jks`, `keystore.properties` | **릴리스 서명 키 — 반드시 따로 백업하세요.** 잃어버리면 같은 앱으로 업데이트 설치를 할 수 없습니다(삭제 후 재설치 = 기록 삭제). git·클라우드에 올리지 마세요(.gitignore 처리됨). |
 | `scripts/verify-apk.ps1` | APK 보안 검증 스크립트 |
 
@@ -32,7 +32,7 @@
 USB 디버깅을 쓰는 경우:
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r dist\saljjak-1.0.2-release.apk
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r dist\saljjak-1.0.3-release.apk
 ```
 
 ## 3. 소스에서 직접 빌드

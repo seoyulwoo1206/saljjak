@@ -23,8 +23,8 @@ android {
         applicationId = "app.saljjak"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // 64비트(arm64)·32비트(armeabi-v7a) 휴대폰 + 에뮬레이터(x86_64)
         ndk {

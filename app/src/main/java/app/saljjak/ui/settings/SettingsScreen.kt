@@ -1,7 +1,10 @@
 package app.saljjak.ui.settings
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +30,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.saljjak.BuildConfig
 import app.saljjak.capture.ServiceStatus
 import app.saljjak.data.db.TrackedAppEntity
 import app.saljjak.ui.common.AppIcon
@@ -88,9 +93,20 @@ fun rememberListenerGranted(): Boolean {
     return granted
 }
 
+private const val RELEASE_PAGE = "https://github.com/seoyulwoo1206/saljjak/releases/latest"
+
+/** 이 앱은 인터넷 권한이 없으므로 새 버전을 직접 조회하지 않는다. 사용자가 누를 때만 고정 주소를 브라우저로 연다. */
+private fun openReleasePage(ctx: Context) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(RELEASE_PAGE)).addCategory(Intent.CATEGORY_BROWSABLE)
+    if (runCatching { ctx.startActivity(intent) }.isFailure) {
+        Toast.makeText(ctx, "웹페이지를 열 브라우저가 없습니다", Toast.LENGTH_SHORT).show()
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onNavigate: (String) -> Unit) {
+    val ctx = LocalContext.current
     val container = rememberContainer()
     val scope = rememberCoroutineScope()
     val settings by container.settingsState.collectAsState()
@@ -138,6 +154,13 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
             item { SettingRow("저장 공간", "사용량 확인 및 자동 삭제", Icons.Outlined.Storage) { onNavigate("settings/storage") } }
             item { SettingRow("백업 및 내보내기", "암호화 백업·복원, TXT/CSV/JSON", Icons.Outlined.Backup) { onNavigate("settings/backup") } }
             item { SettingRow("문제 해결 및 진단", null, Icons.Outlined.MonitorHeart) { onNavigate("settings/diagnostics") } }
+            item {
+                SettingRow(
+                    "업데이트 확인",
+                    "현재 버전 ${BuildConfig.VERSION_NAME} · 브라우저에서 최신 버전 페이지를 엽니다. 숫자가 더 크면 받아서 이 앱 위에 설치하세요(앱을 지우면 기록도 사라집니다).",
+                    Icons.Outlined.SystemUpdate,
+                ) { openReleasePage(ctx) }
+            }
             item {
                 Text(
                     "이 앱은 인터넷 권한이 없으며 모든 데이터는 이 기기 안에만 암호화되어 저장됩니다.",
